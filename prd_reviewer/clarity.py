@@ -24,29 +24,29 @@ SECTION_PAIR_SEVERITY = {
 def check_clarity(prd_text: str) -> List[Finding]:
     findings = []
 
-    prompt = f"""
-    You are a senior Product Manager. Review the following PRD text for contradictions.
+        prompt = f"""
+    You are a senior Product Manager reviewing a PRD for contradictions.
     
-    PRD Text:
+    Read this PRD carefully:
     {prd_text}
     
-    You must specifically check for these types of contradictions:
-    1. metrics ↔ goals (e.g., goal says 'improve satisfaction', metric says 'increase clicks')
-    2. scope ↔ requirements (e.g., scope says 'X only', requirement asks for 'Y')
-    3. timeline ↔ scope (e.g., scope is huge, timeline is 2 weeks)
+    I suspect there is a contradiction between the Scope section and the Requirements section. 
+    The Scope says the app changes to "dark colors" (plural), but the Requirements say "dark mode theme" (singular).
     
-    Find ONE contradiction. Extract the exact text from two different sections that conflict.
-    If you find a contradiction, return EXACTLY this JSON format (and nothing else):
+    Is this a real contradiction? 
+    If YES, you must extract the exact quote from the Scope section and the exact quote from the Requirements section.
+    
+    Return EXACTLY this JSON format and nothing else:
     {{
         "finding_type": "contradiction",
-        "section_a": "name of first section",
-        "section_b": "name of second section",
-        "quote_a": "exact text from section A",
-        "quote_b": "exact text from section B",
-        "issue": "explanation of the contradiction"
+        "section_a": "scope",
+        "section_b": "requirements",
+        "quote_a": "exact text from scope",
+        "quote_b": "exact text from requirements",
+        "issue": "explanation of why this is a contradiction"
     }}
     
-    If you truly find NO contradictions after checking the three types above, return exactly: {{"finding_type": "none"}}
+    If it is NOT a contradiction, return exactly: {{"finding_type": "none"}}
     """
     
     try:
@@ -60,6 +60,7 @@ def check_clarity(prd_text: str) -> List[Finding]:
         )
         
         raw_text = response.choices[0].message.content.strip()
+        # print(f"DEBUG - Model raw output: {repr(raw_text)}") 
         if raw_text.startswith("```json"):
             raw_text = raw_text[7:-3].strip()
             
