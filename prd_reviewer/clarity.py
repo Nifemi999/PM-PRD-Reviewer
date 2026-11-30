@@ -30,9 +30,12 @@ def check_clarity(prd_text: str) -> List[Finding]:
     PRD Text:
     {prd_text}
     
-    Find ONE contradiction. Extract the exact text from two different sections that conflict.
-    If you find NO contradictions, return exactly: {{"finding_type": "none"}}
+    You must specifically check for these types of contradictions:
+    1. metrics ↔ goals (e.g., goal says 'improve satisfaction', metric says 'increase clicks')
+    2. scope ↔ requirements (e.g., scope says 'X only', requirement asks for 'Y')
+    3. timeline ↔ scope (e.g., scope is huge, timeline is 2 weeks)
     
+    Find ONE contradiction. Extract the exact text from two different sections that conflict.
     If you find a contradiction, return EXACTLY this JSON format (and nothing else):
     {{
         "finding_type": "contradiction",
@@ -42,6 +45,8 @@ def check_clarity(prd_text: str) -> List[Finding]:
         "quote_b": "exact text from section B",
         "issue": "explanation of the contradiction"
     }}
+    
+    If you truly find NO contradictions after checking the three types above, return exactly: {{"finding_type": "none"}}
     """
     
     try:
