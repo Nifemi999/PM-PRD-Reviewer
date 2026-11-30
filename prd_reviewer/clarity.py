@@ -60,7 +60,7 @@ def check_clarity(prd_text: str) -> List[Finding]:
         )
         
         raw_text = response.choices[0].message.content.strip()
-                print(f"DEBUG - Model output: {raw_text}")
+        print(f"DEBUG - Model output: {raw_text}")
         if raw_text.startswith("```json"):
             raw_text = raw_text[7:-3].strip()
             
