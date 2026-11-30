@@ -119,6 +119,8 @@ def check_clarity(prd_text: str) -> List[Finding]:
         ))
         
     except Exception as e:
-        print(f"Warning: Clarity model call failed: {e}")
+        print(f"\n--- RAW ERROR FROM API ---")
+        print(e)
+        print(f"--------------------------\n")
 
     return findings
