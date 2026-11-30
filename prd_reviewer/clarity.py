@@ -24,7 +24,7 @@ SECTION_PAIR_SEVERITY = {
 def check_clarity(prd_text: str) -> List[Finding]:
     findings = []
 
-        prompt = f"""
+    prompt = f"""
     You are a senior Product Manager reviewing a PRD for contradictions.
     
     Read this PRD carefully:
@@ -51,7 +51,7 @@ def check_clarity(prd_text: str) -> List[Finding]:
     
     try:
         response = client.chat.completions.create(
-            model="openai/gpt-oss-20b",
+            model="openai/gpt-oss-120b",
             messages=[
                 {"role": "system", "content": "You are a Product Manager. Return only JSON."},
                 {"role": "user", "content": prompt}
@@ -60,7 +60,7 @@ def check_clarity(prd_text: str) -> List[Finding]:
         )
         
         raw_text = response.choices[0].message.content.strip()
-        # print(f"DEBUG - Model raw output: {repr(raw_text)}") 
+                print(f"DEBUG - Model output: {raw_text}")
         if raw_text.startswith("```json"):
             raw_text = raw_text[7:-3].strip()
             
