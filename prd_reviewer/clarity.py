@@ -25,14 +25,15 @@ def check_clarity(prd_text: str) -> List[Finding]:
     findings = []
 
     prompt = f"""
-    You are a senior Product Manager. Review this PRD for contradictions and consistency issues.
+    You are a senior Product Manager. Review the following PRD text for contradictions.
     
     PRD Text:
     {prd_text}
     
-    Find ONE contradiction. You must extract the exact text from two different sections that conflict with each other.
+    Find ONE contradiction. Extract the exact text from two different sections that conflict.
+    If you find NO contradictions, return exactly: {{"finding_type": "none"}}
     
-    Return EXACTLY this JSON format and nothing else:
+    If you find a contradiction, return EXACTLY this JSON format (and nothing else):
     {{
         "finding_type": "contradiction",
         "section_a": "name of first section",
@@ -58,7 +59,10 @@ def check_clarity(prd_text: str) -> List[Finding]:
             raw_text = raw_text[7:-3].strip()
             
         result = json.loads(raw_text)
-        
+        if result.get("finding_type") == "none":
+            print("Model found no contradictions.")
+            return findings
+
         # 1. Verify both quotes exist in the text (Normalized matching)
         quote_a = result.get("quote_a", "")
         quote_b = result.get("quote_b", "")
