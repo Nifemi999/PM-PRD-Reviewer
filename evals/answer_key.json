@@ -45,11 +45,12 @@
       "expected_severity": "medium",
       "description": "The requirement 'When toggled, the app changes to dark colors' is weak (no observable threshold)."
     },
-    {
+        {
       "criterion": "requirements",
       "finding_type": "untestable_ac",
+      "acceptable_alternatives": ["weak_ac"],
       "expected_severity": "medium",
-      "description": "The requirement 'Ensure the app is fast when switching themes' is weak (no observable threshold for 'fast')."
+      "description": "The requirement 'Ensure the app is fast when switching themes' is ambiguous. 'Weak' (missing threshold) and 'untestable' (no observable outcome) are both defensible."
     },
     {
       "criterion": "scope",
