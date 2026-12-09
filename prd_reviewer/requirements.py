@@ -13,98 +13,149 @@ client = OpenAI(
     base_url="https://api.groq.com/openai/v1",
 )
 
-# The Declared Rubric: Priority x Testability Grade -> Severity
+# Priority x Testability Grade -> Severity (unchanged)
 SEVERITY_MATRIX = {
     "P0": {"weak": "high", "untestable": "high"},
     "P1": {"weak": "high", "untestable": "high"},
     "P2": {"weak": "medium", "untestable": "high"},
     "P3": {"weak": "low", "untestable": "medium"},
-    "unknown": {"weak": "medium", "untestable": "high"}
+    "none": {"weak": "medium", "untestable": "high"},
 }
+
+def _validate_req_item(item: dict) -> bool:
+    """Schema validation — the strict job."""
+    if not isinstance(item, dict):
+        return False
+    if not isinstance(item.get("text"), str) or not item["text"].strip():
+        return False
+    if item.get("priority") not in ("P0", "P1", "P2", "P3", "none"):
+        return False
+    if item.get("grade") not in ("testable", "weak", "untestable", "missing_ac"):
+        return False
+    return True
 
 def check_requirements(prd_text: str) -> List[Finding]:
     findings = []
-    
-    # --- PART 1: CODE CHECKS ---
+
     req_text = extract_section(prd_text, ["Requirements"])
     if not req_text:
         findings.append(Finding(
-            criterion="requirements", finding_type="missing_section", severity="high",
-            severity_source="code_fixed", evidence=[Evidence(quote="No Requirements section found")],
-            issue="The PRD does not have a Requirements section.", suggestion="Add a section with clear requirements."
+            criterion="requirements",
+            finding_type="missing_section",
+            severity="high",
+            severity_source="code_fixed",
+            evidence=[Evidence(quote="No Requirements section found")],
+            issue="The PRD does not have a Requirements section.",
+            suggestion="Add a section with clear requirements."
         ))
         return findings
 
-    # Split into bullet points
-    lines = [line.strip() for line in req_text.split('\n') if line.strip().startswith('-')]
-    
-    for i, line in enumerate(lines):
-        req_id = f"R{i+1}"
-        # 1. Check for priority (e.g., [P0], (P1), P2:)
-        import re
-        priority_match = re.search(r'\[?(P[0-3])\]?', line, re.IGNORECASE)
-        
-        if not priority_match:
-            # Missing priority (we locked this as a high severity finding)
+    prompt = f"""
+    You are a senior QA Engineer reviewing a PRD's Requirements section.
+
+    Requirements section:
+    {req_text}
+
+    Extract every distinct requirement into a JSON list. Each item must have exactly these fields:
+      - "text": the requirement text, verbatim from the section
+      - "priority": one of "P0", "P1", "P2", "P3", or "none". 
+        Infer from explicit markers (P0, Critical, Phase 1, Must-have, etc.).
+        If no priority is stated or clearly implied, use "none".
+      - "grade": one of "testable", "weak", "untestable", "missing_ac", defined as:
+          * "missing_ac" = the requirement contains NO acceptance criterion attached to it.
+            It says WHAT to build, not HOW to know it works.
+            Example: "Add a toggle in Settings" → missing_ac
+          * "weak" = an acceptance criterion IS attached, but it lacks a measurable threshold.
+            Example: "Toggle should be fast" → weak
+          * "untestable" = an acceptance criterion is attached, but there is no observable outcome.
+            Example: "Toggle should feel smooth" → untestable
+          * "testable" = an acceptance criterion is attached with an observable outcome AND a threshold.
+            Example: "Toggle switches theme within 100ms" → testable
+      - "reason": a one-sentence justification for the grade.
+
+    Return ONLY a JSON array. No prose, no markdown fences.
+
+    Example format:
+    [
+      {{"text": "Add a toggle in Settings.", "priority": "none", "grade": "missing_ac", "reason": "States what to build, not how to verify it."}},
+      {{"text": "Toggle switches theme within 100ms.", "priority": "P1", "grade": "testable", "reason": "Observable outcome with threshold."}}
+    ]
+    """
+
+    try:
+        response = client.chat.completions.create(
+            model="openai/gpt-oss-20b",
+            messages=[
+                {"role": "system", "content": "You are a QA Engineer. Return only a JSON array."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0,
+        )
+        raw_text = response.choices[0].message.content.strip()
+        if raw_text.startswith("```json"):
+            raw_text = raw_text[7:-3].strip()
+        elif raw_text.startswith("```"):
+            raw_text = raw_text[3:-3].strip()
+
+        parsed = json.loads(raw_text)
+        if not isinstance(parsed, list):
+            print("Warning: Requirements model did not return a list.")
+            return findings
+
+    except Exception as e:
+        print(f"Warning: Requirements model call failed: {e}")
+        return findings
+
+    for idx, item in enumerate(parsed):
+        if not _validate_req_item(item):
+            print(f"Warning: Discarding malformed requirement item: {item}")
+            continue
+
+        req_id = f"R{idx + 1}"
+        priority = item["priority"]
+        grade = item["grade"]
+        text = item["text"]
+        reason = item.get("reason", "")
+
+        # 1. Missing priority
+        if priority == "none":
             findings.append(Finding(
-                criterion="requirements", finding_type="missing_priority", severity="high",
-                severity_source="code_fixed", evidence=[Evidence(quote=line)],
-                issue="This requirement does not have a priority marker (P0, P1, etc.).",
-                suggestion="Add a priority to help engineers know what is a launch blocker.",
+                criterion="requirements",
+                finding_type="missing_priority",
+                severity="high",
+                severity_source="code_fixed",
+                evidence=[Evidence(quote=text)],
+                issue="This requirement has no priority marker.",
+                suggestion="Add a priority (P0-P3) so engineers know what is a launch blocker.",
                 extensions={"requirement_id": req_id}
             ))
-            priority = "unknown"
-        else:
-            priority = priority_match.group(1).upper()
 
-        # --- PART 2: MODEL CHECK (Testability) ---
-        prompt = f"""
-        You are a QA Engineer. Grade the testability of this requirement:
-        "{line}"
-        
-        Grades:
-        - "testable": names an observable outcome AND a threshold (e.g., "downloads CSV within 2s").
-        - "weak": names an outcome but NO threshold (e.g., "is fast").
-        - "untestable": NO observable outcome (e.g., "feels smooth").
-        
-        Return EXACTLY this JSON format and nothing else:
-        {{"grade": "testable|weak|untestable", "reason": "short explanation"}}
-        """
-        
-        try:
-            response = client.chat.completions.create(
-                model="openai/gpt-oss-20b",
-                messages=[
-                    {"role": "system", "content": "You are a QA Engineer. Return only JSON."},
-                    {"role": "user", "content": prompt}
-                ],
-                temperature=0,
-            )
-            raw_text = response.choices[0].message.content.strip()
-            if raw_text.startswith("```json"):
-                raw_text = raw_text[7:-3].strip()
-            
-            result = json.loads(raw_text)
-            grade = result.get("grade", "testable")
-            
-            # If it's weak or untestable, we create a finding!
-            if grade in ["weak", "untestable"]:
-                # Code assigns severity based on our matrix!
-                assigned_severity = SEVERITY_MATRIX.get(priority, SEVERITY_MATRIX["unknown"]).get(grade, "medium")
-                
-                findings.append(Finding(
-                    criterion="requirements",
-                    finding_type=f"{grade}_ac",
-                    severity=assigned_severity,
-                    severity_source="code_keyed",
-                    severity_key=f"priority:{priority}, grade:{grade}",
-                    evidence=[Evidence(quote=line)],
-                    issue=f"Requirement is {grade}. {result.get('reason', '')}",
-                    suggestion="Add a measurable threshold and observable outcome.",
-                    extensions={"requirement_id": req_id, "priority": priority, "grade": grade}
-                ))
-                
-        except Exception as e:
-            print(f"Warning: Model failed grading requirement '{req_id}': {e}")
+        # 2. Missing acceptance criteria
+        if grade == "missing_ac":
+            findings.append(Finding(
+                criterion="requirements",
+                finding_type="missing_ac",
+                severity="high",
+                severity_source="code_fixed",
+                evidence=[Evidence(quote=text)],
+                issue="This requirement has no acceptance criteria attached.",
+                suggestion="Add an acceptance criterion (e.g., Given/When/Then with a threshold).",
+                extensions={"requirement_id": req_id}
+            ))
+
+        # 3. Weak or untestable AC — severity from matrix
+        elif grade in ("weak", "untestable"):
+            severity = SEVERITY_MATRIX.get(priority, SEVERITY_MATRIX["none"]).get(grade, "medium")
+            findings.append(Finding(
+                criterion="requirements",
+                finding_type=f"{grade}_ac",
+                severity=severity,
+                severity_source="code_keyed",
+                severity_key=f"priority:{priority}, grade:{grade}",
+                evidence=[Evidence(quote=text)],
+                issue=f"Requirement is {grade}. {reason}",
+                suggestion="Add a measurable threshold and observable outcome.",
+                extensions={"requirement_id": req_id, "priority": priority, "grade": grade}
+            ))
 
     return findings

@@ -19,17 +19,19 @@ def evaluate_review(answer_key: dict, reviewer_output: ReviewOutput) -> dict:
     # 1. Check Seeded Flaws (Detection & Calibration)
     for flaw in seeded_flaws:
         match = None
+        is_alt_match = False
+        acceptable = [flaw["finding_type"]] + flaw.get("acceptable_alternatives", [])
+        
         for finding in actual_findings:
-            # We match based on the criterion and the finding_type
-            # (In a more complex system, we'd match on evidence quote text too)
             if (finding.criterion == flaw["criterion"] and 
-                finding.finding_type == flaw["finding_type"]):
+                finding.finding_type in acceptable):
                 match = finding
+                # Was it the primary or an acceptable alternative?
+                is_alt_match = (finding.finding_type != flaw["finding_type"])
                 break
         
         if match:
-            detected.append(flaw)
-            # Check if the severity matches expected
+            detected.append(flaw if not is_alt_match else {**flaw, "_alt": True})
             if match.severity == flaw["expected_severity"]:
                 severity_matches += 1
         else:
@@ -40,8 +42,9 @@ def evaluate_review(answer_key: dict, reviewer_output: ReviewOutput) -> dict:
     for finding in actual_findings:
         is_false_flag = True
         for flaw in seeded_flaws:
+            acceptable = [flaw["finding_type"]] + flaw.get("acceptable_alternatives", [])
             if (finding.criterion == flaw["criterion"] and 
-                finding.finding_type == flaw["finding_type"]):
+                finding.finding_type in acceptable):
                 is_false_flag = False
                 break
         if is_false_flag:

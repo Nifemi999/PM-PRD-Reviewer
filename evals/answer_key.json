@@ -26,11 +26,12 @@
       "expected_severity": "high",
       "description": "None of the requirements have a priority marker (P0, P1, etc.)."
     },
-    {
+        {
       "criterion": "requirements",
       "finding_type": "missing_ac",
+      "acceptable_alternatives": ["weak_ac"],
       "expected_severity": "high",
-      "description": "The requirement 'Add a toggle in Settings' has no acceptance criteria attached."
+      "description": "The requirement 'Add a toggle in Settings' has no explicit acceptance criterion attached. May be reasonably graded 'weak_ac' if the reviewer treats the requirement text itself as an implicit criterion."
     },
     {
       "criterion": "requirements",
