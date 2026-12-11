@@ -1,105 +1,149 @@
-import os
-import re
-from typing import List
-from openai import OpenAI  
-from prd_reviewer.schema import Finding, Evidence
-from prd_reviewer.metrics_helpers import extract_section
-from dotenv import load_dotenv  
+from typing import List, Optional
 
-load_dotenv()  # <-- ADD THIS
+from prd_reviewer.llm import LLMClient, get_default_client, get_fast_model
+from prd_reviewer.parser import ParsedPRD, parse_prd, verify_quote
+from prd_reviewer.schema import Evidence, Finding
 
-client = OpenAI(
-    api_key=os.environ.get("GROQ_API_KEY"),
-    base_url="https://api.groq.com/openai/v1",
-)
 
-def check_scope(prd_text: str) -> List[Finding]:
-    # ... the rest of the code
-    findings = []
+def check_scope(
+    prd_text: str,
+    *,
+    parsed: Optional[ParsedPRD] = None,
+    llm_client: Optional[LLMClient] = None,
+    model: Optional[str] = None,
+) -> List[Finding]:
+    """Audit Scope and Non-Goals for missing boundaries, unbounded scope statements,
+    and vacuous non-goals."""
+    doc = parsed or parse_prd(prd_text)
+    findings: List[Finding] = []
 
-    # --- PART 1: CODE CHECKS ---
-    scope_text = extract_section(prd_text, ["Scope"])
-    non_goals_text = extract_section(prd_text, ["Non-Goals", "Non Goals", "Out of Scope"])
+    scope_text = doc.get("scope")
+    non_goals_text = doc.get("non_goals")
 
     if not scope_text:
-        findings.append(Finding(
-            criterion="scope",
-            finding_type="missing_scope",
-            severity="high",
-            severity_source="code_fixed",
-            evidence=[Evidence(quote="No Scope section found")],
-            issue="The PRD does not have a Scope section.",
-            suggestion="Add a section defining what is in scope."
-        ))
-    
+        findings.append(
+            Finding(
+                criterion="scope",
+                finding_type="missing_scope",
+                severity="high",
+                severity_source="code_fixed",
+                evidence=[
+                    Evidence(
+                        quote="No Scope section found",
+                        section="scope",
+                        status="missing_section",
+                    )
+                ],
+                issue="The PRD does not have a Scope section.",
+                suggestion="Add an explicit Scope section specifying platforms, user segments, and deliverables.",
+            )
+        )
+
     if not non_goals_text:
-        findings.append(Finding(
-            criterion="scope",
-            finding_type="missing_non_goals",
-            severity="medium",
-            severity_source="code_fixed",
-            evidence=[Evidence(quote="No Non-Goals section found")],
-            issue="The PRD does not have a Non-Goals section.",
-            suggestion="Add a section explicitly stating what is out of scope."
-        ))
-        # If there are no non-goals, we can't check if they are vacuous.
+        findings.append(
+            Finding(
+                criterion="scope",
+                finding_type="missing_non_goals",
+                severity="medium",
+                severity_source="code_fixed",
+                evidence=[
+                    Evidence(
+                        quote="No Non-Goals section found",
+                        section="non_goals",
+                        status="missing_section",
+                    )
+                ],
+                issue="The PRD does not have a Non-Goals / Out-of-Scope section.",
+                suggestion="Add a Non-Goals section listing plausible features or platforms deliberately excluded from this release.",
+            )
+        )
+
+    if not scope_text and not non_goals_text:
         return findings
 
-    # --- PART 2: MODEL CHECK (Vacuous Non-Goals) ---
-    # This uses the declared rubric pattern: the model classifies, code assigns severity.
-    
-    client = OpenAI(
-    api_key=os.environ.get("GROQ_API_KEY"),
-    base_url="https://api.groq.com/openai/v1",
-)
+    prompt = f"""You are a Senior Product Manager auditing a PRD's Scope and Non-Goals sections.
 
-    prompt = f"""
-    You are a senior Product Manager. Review the following Non-Goals section from a PRD.
-    Are these non-goals meaningful (do they actually exclude real features/work), or are they vacuous (e.g., "we won't build bad things", "we won't crash")?
-    
-    Non-Goals section:
-    {non_goals_text}
-    
-    Return a JSON object exactly like this:
-    {{
-        "is_vacuous": true, 
-        "evidence_quote": "the exact text from the non-goals that proves your point"
-    }}
-    Do not include any other text. Just the JSON.
-    """
-    
+## Scope
+{scope_text or "(missing)"}
+
+## Non-Goals
+{non_goals_text or "(missing)"}
+
+Check for TWO distinct scope defects:
+1. "unbounded_scope_items": list any statements in the Scope section that are open-ended, catch-all, or lack clear boundaries (e.g., "support all platforms", "etc.", "and other improvements", "general UX enhancements", or vague deliverables without platform/tier/phase boundaries). Do NOT flag concrete, bounded deliverables.
+2. "vacuous_non_goals": list any items in the Non-Goals section that are meaningless/tautological and do not exclude any real feature or trade-off (e.g., "we won't build bad things", "we won't crash", "we won't degrade security", "we won't make users unhappy"). Do NOT flag legitimate product exclusions (e.g., "No iOS support in v1", "No custom RBAC").
+
+Return ONLY a JSON object with this exact schema:
+{{
+  "unbounded_scope_items": [
+    {{"quote": "exact quote from Scope", "reason": "why this scope statement is unbounded"}}
+  ],
+  "vacuous_non_goals": [
+    {{"quote": "exact quote from Non-Goals", "reason": "why this non-goal is vacuous"}}
+  ]
+}}
+If none are found for a category, return an empty list []. No prose, no markdown fences."""
+
+    client = llm_client or get_default_client()
+    chosen_model = model or get_fast_model()
+
     try:
-        response = client.chat.completions.create(
-            model="openai/gpt-oss-20b",
-            messages=[
-                {"role": "system", "content": "You are a senior Product Manager. Return only JSON."},
-                {"role": "user", "content": prompt}
-            ],
-            temperature=0,
+        result = client.complete_json(
+            system_prompt="You are a Senior Product Manager. Return only a valid JSON object.",
+            user_prompt=prompt,
+            model=chosen_model,
+            temperature=0.0,
         )
-        
-        # Extract JSON from the response
-        raw_text = response.choices[0].message.content.strip()
-        # Sometimes the model wraps it in ```json ... ```
-        if raw_text.startswith("```json"):
-            raw_text = raw_text[7:-3].strip()
-        
-        import json
-        result = json.loads(raw_text)
-        
-        if result.get("is_vacuous"):
-            findings.append(Finding(
-                criterion="scope",
-                finding_type="vacuous_non_goals",
-                severity="medium", # Declared rubric: vacuous = medium
-                severity_source="code_rubric",
-                severity_key="vacuous_non_goals",
-                evidence=[Evidence(quote=result.get("evidence_quote", non_goals_text))],
-                issue="The non-goals are vacuous (they don't exclude anything real).",
-                suggestion="Replace them with specific features or approaches that are deliberately being excluded."
-            ))
-            
     except Exception as e:
-        print(f"Warning: Model call failed for scope check: {e}")
+        print(f"Warning: Scope model call failed: {e}")
+        return findings
+
+    if not isinstance(result, dict):
+        print("Warning: Scope model did not return a JSON object.")
+        return findings
+
+    if scope_text:
+        for item in result.get("unbounded_scope_items", []) or []:
+            if not isinstance(item, dict):
+                continue
+            quote = str(item.get("quote") or "").strip()
+            ok, status = verify_quote(quote, scope_text)
+            if not ok:
+                continue
+            reason = str(item.get("reason") or "Scope statement is open-ended without clear boundaries.").strip()
+            findings.append(
+                Finding(
+                    criterion="scope",
+                    finding_type="unbounded_scope",
+                    severity="medium",
+                    severity_source="code_rubric",
+                    severity_key="unbounded_scope",
+                    evidence=[Evidence(quote=quote, section="scope", status=status)],
+                    issue=f"Unbounded scope statement: {reason}",
+                    suggestion="Replace open-ended language with an enumerated list of supported platforms, tiers, and deliverables.",
+                )
+            )
+
+    if non_goals_text:
+        for item in result.get("vacuous_non_goals", []) or []:
+            if not isinstance(item, dict):
+                continue
+            quote = str(item.get("quote") or "").strip()
+            ok, status = verify_quote(quote, non_goals_text)
+            if not ok:
+                continue
+            reason = str(item.get("reason") or "Non-goal does not exclude real work or product trade-offs.").strip()
+            findings.append(
+                Finding(
+                    criterion="scope",
+                    finding_type="vacuous_non_goals",
+                    severity="medium",
+                    severity_source="code_rubric",
+                    severity_key="vacuous_non_goals",
+                    evidence=[Evidence(quote=quote, section="non_goals", status=status)],
+                    issue=f"Vacuous non-goal: {reason}",
+                    suggestion="Replace tautological statements with concrete features, platforms, or edge cases intentionally deferred.",
+                )
+            )
 
     return findings

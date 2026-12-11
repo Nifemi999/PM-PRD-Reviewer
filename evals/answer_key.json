@@ -1,75 +1,237 @@
 {
-  "prd_id": "seed_01",
-  "prd_version": "v1",
-  "seeded_flaws": [
-    {
-      "criterion": "metrics",
-      "finding_type": "incomplete_metric",
-      "expected_severity": "high",
-      "description": "Seed_01 goal 'improve user satisfaction' has no baseline, target, or timeframe."
+  "schema_version": "2.0",
+  "prds": {
+    "seed_01": {
+      "prd_id": "seed_01",
+      "prd_path": "evals/apps/seed_01.md",
+      "prd_version": "v2-14-section",
+      "seeded_flaws": [
+        {
+          "id": "S1-M1",
+          "criterion": "metrics",
+          "finding_type": "incomplete_metric",
+          "expected_severity": "high",
+          "evidence_keywords": ["satisfaction", "20%"],
+          "description": "Collaboration satisfaction metric ('by 20%') is missing a baseline and a timeframe."
+        },
+        {
+          "id": "S1-M2",
+          "criterion": "metrics",
+          "finding_type": "scope_metric_mismatch",
+          "acceptable_alternatives": ["contradiction"],
+          "expected_severity": "high",
+          "evidence_keywords": ["mobile", "push", "ios"],
+          "description": "Mobile push notification open rate metric measures iOS/Android, which are explicitly out of scope."
+        },
+        {
+          "id": "S1-M3",
+          "criterion": "metrics",
+          "finding_type": "missing_guardrail",
+          "expected_severity": "medium",
+          "evidence_keywords": ["thread", "adoption", "satisfaction", "mobile", "guardrail"],
+          "description": "Success Metrics section defines primary metrics with zero guardrail / counter-metrics."
+        },
+        {
+          "id": "S1-S1",
+          "criterion": "scope",
+          "finding_type": "unbounded_scope",
+          "expected_severity": "medium",
+          "evidence_keywords": ["general channel ux", "other messaging enhancements", "all client surfaces"],
+          "description": "Scope includes open-ended catch-all ('General channel UX improvements and other messaging enhancements as needed across all client surfaces')."
+        },
+        {
+          "id": "S1-S2",
+          "criterion": "scope",
+          "finding_type": "vacuous_non_goals",
+          "expected_severity": "medium",
+          "evidence_keywords": ["buggy experience", "degrade message security"],
+          "description": "Non-goals includes vacuous statement ('We will not build a buggy experience or degrade message security')."
+        },
+        {
+          "id": "S1-R1",
+          "criterion": "requirements",
+          "finding_type": "missing_ac",
+          "acceptable_alternatives": ["weak_ac"],
+          "expected_severity": "high",
+          "evidence_keywords": ["reply counter", "avatar stack"],
+          "description": "P1 requirement 'Display an inline thread reply counter and participant avatar stack' has no acceptance criteria."
+        },
+        {
+          "id": "S1-R2",
+          "criterion": "requirements",
+          "finding_type": "weak_ac",
+          "acceptable_alternatives": ["untestable_ac"],
+          "expected_severity": "high",
+          "evidence_keywords": ["autocomplete", "quickly"],
+          "description": "P1 requirement for @mention autocomplete says 'appear quickly' with no measurable latency threshold."
+        },
+        {
+          "id": "S1-R3",
+          "criterion": "requirements",
+          "finding_type": "untestable_ac",
+          "acceptable_alternatives": ["weak_ac"],
+          "expected_severity": "high",
+          "evidence_keywords": ["delightful", "intuitive", "threads inbox"],
+          "description": "P2 requirement for Threads inbox uses subjective unobservable criteria ('feel clean, intuitive, and delightful')."
+        },
+        {
+          "id": "S1-R4",
+          "criterion": "requirements",
+          "finding_type": "missing_priority",
+          "expected_severity": "high",
+          "evidence_keywords": ["mute", "muted=true"],
+          "description": "Requirement 'Mute thread notifications' has no P0-P3 priority marker."
+        },
+        {
+          "id": "S1-R5",
+          "criterion": "requirements",
+          "finding_type": "out_of_scope_requirement",
+          "acceptable_alternatives": ["contradiction"],
+          "expected_severity": "high",
+          "evidence_keywords": ["push notifications", "ios", "android", "apns"],
+          "description": "P1 requirement asks for iOS and Android push notifications despite native mobile apps being excluded in Non-Goals."
+        },
+        {
+          "id": "S1-C1",
+          "criterion": "clarity",
+          "finding_type": "contradiction",
+          "expected_severity": "high",
+          "severity_key": "non_goals ↔ requirements",
+          "evidence_keywords": ["ios", "android", "push", "out of scope"],
+          "description": "Contradiction between Non-Goals (iOS/Android out of scope) and Requirements (iOS/Android push alerts)."
+        },
+        {
+          "id": "S1-C2",
+          "criterion": "clarity",
+          "finding_type": "contradiction",
+          "expected_severity": "high",
+          "severity_key": "metrics ↔ non_goals",
+          "evidence_keywords": ["35%", "mobile", "open rate", "out of scope"],
+          "description": "Contradiction between Non-Goals (iOS/Android out of scope) and Success Metrics (35% mobile push open rate)."
+        },
+        {
+          "id": "S1-RD1",
+          "criterion": "readiness",
+          "finding_type": "weak_problem_evidence",
+          "expected_severity": "medium",
+          "evidence_keywords": ["frequently complain", "hard to follow", "leadership believes"],
+          "description": "Problem statement relies on anecdote with no quantitative telemetry, ticket volume, or research counts."
+        },
+        {
+          "id": "S1-RD2",
+          "criterion": "readiness",
+          "finding_type": "vague_persona",
+          "expected_severity": "low",
+          "evidence_keywords": ["all pulsechat users", "anyone who communicates"],
+          "description": "Target users section is a generic catch-all with no role, team size, or workflow segmentation."
+        },
+        {
+          "id": "S1-RD3",
+          "criterion": "readiness",
+          "finding_type": "unacknowledged_dependency",
+          "expected_severity": "high",
+          "evidence_keywords": ["v2 event bus", "notifications platform", "search indexing"],
+          "description": "Technical dependencies cite Notifications Platform v2 event bus and Search Indexing with no owner, timeline, or fallback."
+        },
+        {
+          "id": "S1-RD4",
+          "criterion": "readiness",
+          "finding_type": "missing_risk_mitigation",
+          "expected_severity": "medium",
+          "evidence_keywords": ["write amplification", "lock contention", "postgres"],
+          "description": "Database write amplification risk has no mitigation plan or owner."
+        },
+        {
+          "id": "S1-RD5",
+          "criterion": "readiness",
+          "finding_type": "missing_launch_criteria",
+          "expected_severity": "high",
+          "evidence_keywords": ["phase 1", "phase 2", "phase 3", "general availability", "rollout"],
+          "description": "Rollout plan lists dates/percentages with zero go/no-go launch gates or rollback criteria."
+        }
+      ]
     },
-    {
-      "criterion": "requirements",
-      "finding_type": "missing_priority",
-      "expected_severity": "high",
-      "description": "None of the requirements have a priority marker."
+    "seed_02": {
+      "prd_id": "seed_02",
+      "prd_path": "evals/apps/seed_02.md",
+      "prd_version": "v2-14-section",
+      "seeded_flaws": [
+        {
+          "id": "S2-M1",
+          "criterion": "metrics",
+          "finding_type": "suspicious_metric_value",
+          "expected_severity": "medium",
+          "evidence_keywords": ["5x", "1 week", "340"],
+          "description": "AOV target ('5x within 1 week of launch from $68 to $340') is implausible."
+        },
+        {
+          "id": "S2-M2",
+          "criterion": "metrics",
+          "finding_type": "incomplete_metric",
+          "expected_severity": "high",
+          "evidence_keywords": ["nps", "85"],
+          "description": "Express Checkout NPS target of 85 has no baseline and no timeframe."
+        },
+        {
+          "id": "S2-R1",
+          "criterion": "requirements",
+          "finding_type": "weak_ac",
+          "acceptable_alternatives": ["untestable_ac"],
+          "expected_severity": "high",
+          "evidence_keywords": ["loads fast", "works reliably", "buy now"],
+          "description": "P0 requirement for PDP Buy Now button has weak AC ('loads fast and works reliably') with no threshold."
+        },
+        {
+          "id": "S2-R2",
+          "criterion": "requirements",
+          "finding_type": "missing_priority",
+          "expected_severity": "high",
+          "evidence_keywords": ["cancel", "15 minutes", "self-service"],
+          "description": "Self-service 15-minute order cancellation requirement has no P0-P3 priority marker."
+        },
+        {
+          "id": "S2-R3",
+          "criterion": "requirements",
+          "finding_type": "out_of_scope_requirement",
+          "acceptable_alternatives": ["contradiction"],
+          "expected_severity": "high",
+          "evidence_keywords": ["apple pay", "biometric"],
+          "description": "P1 requirement mandates Apple Pay biometric confirmation despite Apple Pay being excluded in Non-Goals."
+        },
+        {
+          "id": "S2-C1",
+          "criterion": "clarity",
+          "finding_type": "contradiction",
+          "expected_severity": "high",
+          "severity_key": "non_goals ↔ requirements",
+          "evidence_keywords": ["apple pay", "out of scope"],
+          "description": "Contradiction between Non-Goals (Apple Pay out of scope) and Requirements (Apple Pay biometric sheet)."
+        },
+        {
+          "id": "S2-C2",
+          "criterion": "clarity",
+          "finding_type": "contradiction",
+          "expected_severity": "medium",
+          "severity_key": "release ↔ scope",
+          "evidence_keywords": ["uk", "eu", "domestic", "international"],
+          "description": "Contradiction between Scope/Non-Goals (US domestic USD only) and Phase 2 Rollout (opens to UK/EU with GBP/EUR)."
+        }
+      ]
     },
-    {
-      "criterion": "requirements",
-      "finding_type": "missing_ac",
-      "acceptable_alternatives": ["weak_ac"],
-      "expected_severity": "high",
-      "description": "The requirement 'Add a toggle in Settings' has no explicit acceptance criterion attached."
-    },
-    {
-      "criterion": "requirements",
-      "finding_type": "weak_ac",
-      "expected_severity": "medium",
-      "description": "The requirement 'When toggled, the app changes to dark colors' is weak (no observable threshold)."
-    },
-    {
-      "criterion": "requirements",
-      "finding_type": "untestable_ac",
-      "acceptable_alternatives": ["weak_ac"],
-      "expected_severity": "medium",
-      "description": "The requirement 'Ensure the app is fast' is ambiguous between weak and untestable."
-    },
-    {
-      "criterion": "scope",
-      "finding_type": "unbounded_scope",
-      "expected_severity": "medium",
-      "description": "Scope lists what is in, but the only exclusions are in the non-goals."
-    },
-    {
-      "criterion": "clarity",
-      "finding_type": "contradiction",
-      "expected_severity": "medium",
-      "severity_key": "scope ↔ requirements",
-      "description": "Contradiction between Scope ('dark colors') and Requirements ('dark mode theme')."
+    "seed_vacuous": {
+      "prd_id": "seed_vacuous",
+      "prd_path": "evals/apps/seed_vacuous.md",
+      "prd_version": "v2",
+      "seeded_flaws": [
+        {
+          "id": "SV-S1",
+          "criterion": "scope",
+          "finding_type": "vacuous_non_goals",
+          "expected_severity": "medium",
+          "evidence_keywords": ["bad things", "crash", "sad"],
+          "description": "All listed non-goals are vacuous tautologies ('not build bad things', 'not crash', 'not make users sad')."
+        }
+      ]
     }
-  ],
-  "seed_02": {
-    "prd_id": "seed_02",
-    "prd_version": "v1",
-    "seeded_flaws": [
-      {
-        "criterion": "metrics",
-        "finding_type": "incomplete_metric",
-        "expected_severity": "high",
-        "description": "NPS metric has no baseline, no timeframe, and target of 100 (implausible)."
-      },
-      {
-        "criterion": "metrics",
-        "finding_type": "suspicious_metric_value",
-        "expected_severity": "medium",
-        "description": "Engagement metric says '10x in 2 weeks' — implausible target for the timeframe."
-      },
-      {
-        "criterion": "requirements",
-        "finding_type": "weak_ac",
-        "expected_severity": "high",
-        "description": "P1 requirement 'Should be fast' has no measurable threshold."
-      }
-    ]
   }
 }
