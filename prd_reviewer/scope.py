@@ -3,7 +3,7 @@ import re
 from typing import List
 from openai import OpenAI  
 from prd_reviewer.schema import Finding, Evidence
-from prd_reviewer.metrics import extract_section
+from prd_reviewer.metrics_helpers import extract_section
 from dotenv import load_dotenv  
 
 load_dotenv()  # <-- ADD THIS

@@ -56,12 +56,28 @@ def evaluate_review(answer_key: dict, reviewer_output: ReviewOutput) -> dict:
     false_flag_rate = (len(false_flags) / len(actual_findings)) * 100 if len(actual_findings) > 0 else 0
     calibration_rate = (severity_matches / len(detected)) * 100 if len(detected) > 0 else 0
 
+        # Per-criterion detection breakdown
+    per_criterion = {}
+    for flaw in seeded_flaws:
+        crit = flaw["criterion"]
+        if crit not in per_criterion:
+            per_criterion[crit] = {"detected": 0, "total": 0, "rate": "0.0%"}
+        per_criterion[crit]["total"] += 1
+        for d in detected:
+            if d.get("description") == flaw.get("description"):
+                per_criterion[crit]["detected"] += 1
+                break
+    for crit, stats in per_criterion.items():
+        if stats["total"] > 0:
+            stats["rate"] = f"{(stats['detected'] / stats['total']) * 100:.1f}%"
+
     return {
         "metrics": {
             "detection_rate": f"{detection_rate:.1f}%",
             "false_flag_rate": f"{false_flag_rate:.1f}%",
             "severity_calibration": f"{calibration_rate:.1f}%"
         },
+        "per_criterion": per_criterion,
         "details": {
             "detected": [f["description"][:50] + "..." for f in detected],
             "missed": [f["description"][:50] + "..." for f in missed],

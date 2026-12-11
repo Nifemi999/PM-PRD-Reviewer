@@ -4,7 +4,8 @@ from typing import List
 from openai import OpenAI
 from dotenv import load_dotenv
 from prd_reviewer.schema import Finding, Evidence
-from prd_reviewer.metrics import extract_section
+from prd_reviewer.metrics_helpers import extract_section
+
 
 load_dotenv()
 
